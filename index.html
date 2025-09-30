@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Kółko-Krzyżyk Online</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Kółko-Krzyżyk</h1>
+  <input id="nameInput" placeholder="Twoja nazwa">
+  <button onclick="joinGame()">Dołącz</button>
+
+  <div id="game" style="display:none;">
+    <h2 id="opponent"></h2>
+    <div id="board">
+      <div class="cell" data-idx="0"></div>
+      <div class="cell" data-idx="1"></div>
+      <div class="cell" data-idx="2"></div>
+      <div class="cell" data-idx="3"></div>
+      <div class="cell" data-idx="4"></div>
+      <div class="cell" data-idx="5"></div>
+      <div class="cell" data-idx="6"></div>
+      <div class="cell" data-idx="7"></div>
+      <div class="cell" data-idx="8"></div>
+    </div>
+    <h3 id="status"></h3>
+  </div>
+
+  <script>
+    let ws, symbol, myId, gameId;
+
+    function joinGame() {
+      const name = document.getElementById("nameInput").value || "Anon";
+      ws = new WebSocket("wss://" + location.host + "/api/game");
+      ws.onopen = () => ws.send(JSON.stringify({name: name}));
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if(data.type === "start") {
+          symbol = data.symbol;
+          document.getElementById("opponent").innerText = "Przeciwnik: " + data.opponent;
+          gameId = data.game_id;
+          document.getElementById("game").style.display = "block";
+          setupBoard();
+        } else if(data.type === "update") {
+          updateBoard(data.board);
+          document.getElementById("status").innerText = data.turn === symbol ? "Twoja tura" : "Tura przeciwnika";
+        } else if(data.type === "winner") {
+          if(data.winner === symbol) alert("Wygrałeś!");
+          else if(data.winner === "Draw") alert("Remis!");
+          else alert("Przegrałeś!");
+        }
+      };
+    }
+
+    function setupBoard() {
+      document.querySelectorAll(".cell").forEach(cell => {
+        cell.addEventListener("click", () => {
+          ws.send(JSON.stringify({idx: parseInt(cell.dataset.idx)}));
+        });
+      });
+    }
+
+    function updateBoard(board) {
+      document.querySelectorAll(".cell").forEach((cell, i) => {
+        cell.innerText = board[i];
+      });
+    }
+  </script>
+</body>
+</html>
